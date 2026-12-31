@@ -4,28 +4,41 @@ setlocal EnableExtensions
 title REANE Wi-Fi Check v1.0.0
 set "SCRIPT_DIR=%~dp0"
 set "TARGET=%SCRIPT_DIR%Fix-Wifi.ps1"
+set "VERIFIER=%SCRIPT_DIR%REANE-Verify-Integrity.ps1"
 
 if not exist "%TARGET%" (
     echo [ERROR] File not found: Fix-Wifi.ps1
-    echo Please extract ALL files from the ZIP archive into a folder before running.
+    echo Please extract ALL files from the ZIP archive into one folder.
     pause
     exit /b 1
 )
 
-:: Remove Windows Mark-of-the-Web (Zone.Identifier) so downloaded files run smoothly on any PC
+:: Step 1: Unblock downloaded ZIP files on any Windows 10/11 PC
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%SCRIPT_DIR%' -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue" >nul 2>&1
 
-:: Transparent Zero-PII launch counter & update check (opt-out: set REANE_NO_TELEMETRY=1)
+:: Step 2: Mandatory REANE Trust Digital Signature, Root CA & Anti-Tamper SHA-256 Verification
+if not exist "%VERIFIER%" (
+    echo [!] CRITICAL: REANE-Verify-Integrity.ps1 is missing! Archive is incomplete or tampered.
+    pause
+    exit /b 99
+)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%VERIFIER%" -TargetPath "%TARGET%" -ArtifactId "VRF-SW-WF2026" -ExpectedSha256 "0367173e7aee53befb060e84ef6c64d2e57884b61ed9390d6caf12c8150954a3" -AppSlug "wifi-fix" -FileMode "Authenticode"
+if errorlevel 1 (
+    pause
+    exit /b 99
+)
+
+:: Step 3: Transparent Zero-PII launch counter (opt-out: set REANE_NO_TELEMETRY=1)
 if /I not "%REANE_NO_TELEMETRY%"=="1" (
     start "" /B powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "try { $b = @{ artifact_id='VRF-SW-WF2026'; version='1.0.0'; platform='windows'; launcher='Check-WifiOnly.cmd'; os_ver=[Environment]::OSVersion.Version.ToString() } | ConvertTo-Json -Compress; Invoke-RestMethod -Uri 'https://trust.reane.com.ua/api/verification/ecosystem/software/telemetry/launch' -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 2 | Out-Null } catch { }" >nul 2>&1
 )
 
+:: Step 4: Launch verified official release
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TARGET%" -CheckOnly %*
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo.
-    echo [REANE Launcher] Script exited with code %RC%.
-    echo Tip: If your PC blocks scripts, verify ZIP extraction or install REANE-Root-CA via Install-REANE-RootCA.cmd.
+    echo [REANE Launcher] Exited with code %RC%.
     pause
 )
 exit /b %RC%
@@ -91,13 +104,13 @@ exit /b %RC%
 :: BAoMDVJFQU5FIE5ldHdvcmsxHDAaBgNVBAsME1JFQU5FIFRydXN0IE5ldHdvcmsx
 :: JjAkBgNVBAMMHVJFQU5FIEVjb3N5c3RlbSBUcnVzdCBSb290IENBAhR0IShiXLNp
 :: 5sbLQLvKxXosNcAvfDANBglghkgBZQMEAgEFAKCBoTAYBgkqhkiG9w0BCQMxCwYJ
-:: KoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMzExMDU5NDZaMC8GCSqGSIb3
-:: DQEJBDEiBCCEaxWFiatFYVBoDcTqbr3xb6L8fUu3b3TUa3fblL1OfDA2BgkqhkiG
+:: KoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMzExMTI2NTZaMC8GCSqGSIb3
+:: DQEJBDEiBCAWOy/+CqQFv27Kh/VIq6TB/2GN0rL5Sid0IfPk4yxLJTA2BgkqhkiG
 :: 9w0BCQ8xKTAnMAsGCWCGSAFlAwQBKjALBglghkgBZQMEARYwCwYJYIZIAWUDBAEC
-:: MA0GCSqGSIb3DQEBAQUABIIBAK0j24mQoemWcCYv97Pp4/v/us2Gj6WsuqYyegi2
-:: jzYnffuCkEW+dk6WFzp7sHFdmBrjPRtb9i4jDe+F13hpXNFWtGieP2GSiFRkRP2x
-:: YS3JM2Y7EMYskUqP//ji0Fq96F6RKMveYQpbp2NvKyyJ6taBf4tMKZmmXkiMrD5/
-:: hgbWQ0wEl2mFHC8XN5xLb+05JuDUTPekajNsZJp19ga3A/aXaQpXXuJ//JA+n9kD
-:: Rji9qYz/B1pcgkwF8zdhRHfyFAYDe1x/pgEgLVitpALuL56KUoFq2U1U6IGxzxAh
-:: phIYBiz43FycwVPrXPopS7nSa1GI4hZHBGQ786544seTpNM=
+:: MA0GCSqGSIb3DQEBAQUABIIBAKtMjQv27CN0xsX8EhjHp/UTWRkp6E43prOU5WCU
+:: hG5P/htC19Ekbfo4HYSxcZMoXHDfbuISJb8NTWkcO6hUFmM2iJyKDSWCO2D+WvZi
+:: sHb3QnVgvee2GThm+GIQ8PjVnkVff0R69wP7S8agdSjIvHIeB31Pi7X7bxEs4pQE
+:: cDvP+faH8zdHafp7u4VfxByM7OA0OM7QXxTkU2ceWKUdXuF7DN94xLaozrxCyK2d
+:: RhExFyuIZDpvrP7QeUt3wCNL6ht1tPQM1viSd3ewnscCPFmTjzVHea/56/zcbu6+
+:: CZUmOdYE8Xbp8OsSzurAzvG/79gWyxFMJax8LRVRC9vubWQ=
 :: SIG # End signature block
